@@ -40,7 +40,7 @@ Stop: `docker compose down` · Reset all data: `docker compose down -v`
 
 ```
                  ┌──────────────────────────┐
-  client ──────► │ nginx :8080 (least_conn, │
+  client ──────► │ nginx :8080 (round-robin,│
                  │ retries, passive health) │
                  └─────┬────────┬────────┬──┘
                        ▼        ▼        ▼
