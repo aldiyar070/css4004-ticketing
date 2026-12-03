@@ -285,7 +285,11 @@ def reserve_seat(db: Session, user: User, seat_id: int) -> tuple[int, dict]:
 
     # Lock this user's row first: parallel requests of ONE user run one after another,
     # so the "max 4 active reservations" rule cannot be bypassed by sending 10 requests at once.
-    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    # FOR NO KEY UPDATE (key_share=True), not FOR UPDATE: the INSERT into idempotency_keys above already
+    # took FOR KEY SHARE on this row (foreign key check). FOR UPDATE conflicts with another request's
+    # KEY SHARE -> two requests of one user waited for each other -> deadlock. NO KEY UPDATE does not
+    # conflict with KEY SHARE, but two NO KEY UPDATE locks still conflict, so requests stay serialized.
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
     active = db.scalar(
         select(func.count())
         .select_from(Reservation)

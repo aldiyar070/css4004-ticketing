@@ -405,6 +405,30 @@ def test_50_buyers_same_seat_exactly_one_wins(client, org, db):
     assert db.get(Seat, seat).status == "reserved"
 
 
+def test_one_buyer_parallel_reservations_on_different_seats_no_deadlock(client, org, buyer):
+    """Regression (review on PR #3): one buyer, parallel holds on DIFFERENT seats with different keys.
+
+    Each request's INSERT into idempotency_keys takes FOR KEY SHARE on the user's row (foreign key check).
+    The user lock used to be FOR UPDATE, which conflicts with KEY SHARE -> two requests waited for each
+    other -> PostgreSQL "deadlock detected" -> 500. With FOR NO KEY UPDATE there is no deadlock, and the
+    max-4 rule still holds exactly because one user's reservations still run one after another.
+    """
+    event = create_event(client, org)
+    ids = seat_ids(client, event["id"])[:6]
+
+    def attempt(seat):
+        return reserve(client, buyer, seat)
+
+    for _ in range(10):  # the race is timing-dependent, so repeat it
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            responses = list(pool.map(attempt, ids))
+        codes = sorted(r.status_code for r in responses)
+        assert codes == [201, 201, 201, 201, 400, 400], codes
+        for r in responses:  # free the 4 holds for the next round
+            if r.status_code == 201:
+                assert client.delete(f"/api/v1/reservations/{r.json()['id']}", headers=buyer).status_code == 200
+
+
 def test_parallel_orders_for_one_reservation_create_one_order(client, org, buyer, db):
     event = create_event(client, org)
     res_id = reserve(client, buyer, seat_ids(client, event["id"])[0]).json()["id"]
