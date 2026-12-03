@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tickets
+          POSTGRES_PASSWORD: tickets_dev_password
+          POSTGRES_DB: tickets_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tickets"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Migrations apply cleanly on an empty database
+        env:
+          DATABASE_URL: postgresql+psycopg://tickets:tickets_dev_password@localhost:5433/tickets_test
+        run: alembic upgrade head && alembic downgrade base
+
+      - name: Tests with coverage
+        run: pytest --cov=app --cov-report=term-missing --cov-report=xml -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid
+        run: docker compose config --quiet
+      - name: Image builds
+        run: docker build -t ticketing-api .
