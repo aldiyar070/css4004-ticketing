@@ -23,7 +23,7 @@ app = FastAPI(
 
 @app.middleware("http")
 async def add_instance_header(request: Request, call_next):
-    # Shows which backend replica served the request (proves nginx load balancing).
+#Shows which backend replica served the request
     response = await call_next(request)
     response.headers["X-Served-By"] = INSTANCE_ID
     return response
@@ -40,8 +40,6 @@ def health(response: Response, db: Session = Depends(get_db)):
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return {"status": "ok" if db_ok else "degraded", "instance": INSTANCE_ID, "database": db_ok}
 
-
-# --- Module routers. Each owner registers their router here. ---
 app.include_router(auth_router)          # Aldiyar
 app.include_router(admin_users_router)   # Aldiyar
 app.include_router(orders_router)        # Zhalaladin
