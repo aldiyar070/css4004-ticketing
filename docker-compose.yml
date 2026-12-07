@@ -95,7 +95,21 @@ services:
         condition: service_healthy
     networks: [backend]
     restart: unless-stopped
-
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment: *api-env
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks: [backend]
+    restart: unless-stopped
   nginx:
     image: nginx:1.27-alpine
     volumes:
