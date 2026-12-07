@@ -68,6 +68,15 @@ class MinioStorage:
     def put_pdf(self, key: str, data: bytes) -> None:
         self.client.put_object(BUCKET, key, io.BytesIO(data), len(data), content_type="application/pdf")
 
+    def get_pdf(self, key: str) -> bytes:
+        """Used by GET /api/v1/tickets/{id}/download. A ticket PDF is ~10 KB, so it is read whole."""
+        response = self.client.get_object(BUCKET, key)
+        try:
+            return response.read()
+        finally:
+            response.close()
+            response.release_conn()  # give the HTTP connection back to the pool
+
 
 # ---------- pure logic ----------
 

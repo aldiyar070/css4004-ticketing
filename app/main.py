@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.modules.auth.router import admin_router as admin_users_router
 from app.modules.auth.router import router as auth_router
 from app.modules.orders.router import router as orders_router  # Zhalaladin
+from app.modules.tickets.router import router as tickets_router  # Aiday
 
 INSTANCE_ID = socket.gethostname()
 
@@ -43,4 +44,4 @@ def health(response: Response, db: Session = Depends(get_db)):
 app.include_router(auth_router)          # Aldiyar
 app.include_router(admin_users_router)   # Aldiyar
 app.include_router(orders_router)        # Zhalaladin
-# app.include_router(tickets_router)     # Aiday
+app.include_router(tickets_router)       # Aiday
