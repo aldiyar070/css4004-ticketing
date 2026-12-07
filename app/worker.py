@@ -26,6 +26,9 @@ from reportlab.pdfgen import canvas
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+# The worker runs as a separate process, so it must import ALL models itself.
+# Without this SQLAlchemy does not know the `users` table (audit_log.actor_id points to it).
+import app.db.models  # noqa: F401
 from app.modules.orders.models import Order
 from app.modules.tickets.models import AuditLog, Notification, Ticket
 
@@ -94,7 +97,7 @@ def generate_ticket_pdf(code: str, order_id: int, seat_id: int, amount_kzt: int)
 # ---------- the two jobs ----------
 
 def issue_tickets(db: Session, storage) -> int:
-    """Paid orders without a ticket -> PDF in MinIO + ticket + notification + audit row."""
+    """Paid orders without a ticket -> ticket + PDF in MinIO + notification + audit row."""
     stmt = (
         select(Order)
         .outerjoin(Ticket, Ticket.order_id == Order.id)
@@ -107,11 +110,12 @@ def issue_tickets(db: Session, storage) -> int:
     for order in orders:
         code = str(uuid.uuid4())
         key = f"tickets/{order.id}.pdf"
-        # Uploading the same key twice just overwrites it, so a retry after a crash is harmless.
-        storage.put_pdf(key, generate_ticket_pdf(code, order.id, order.seat_id, order.amount_kzt))
         ticket = Ticket(order_id=order.id, code=code, object_key=key)
         db.add(ticket)
-        db.flush()  # get ticket.id for the audit row
+        # flush first: UNIQUE(order_id) is checked here, BEFORE anything is uploaded,
+        # so a second worker can never overwrite the PDF with a different QR code.
+        db.flush()
+        storage.put_pdf(key, generate_ticket_pdf(code, order.id, order.seat_id, order.amount_kzt))
         db.add(Notification(user_id=order.user_id, type="ticket_issued",
                             message=f"Your ticket for order #{order.id} is ready."))
         db.add(AuditLog(actor_id=None, action="ticket.issued", entity="ticket", entity_id=ticket.id,

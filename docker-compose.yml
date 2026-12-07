@@ -99,6 +99,10 @@ services:
     build: .
     command: ["python", "-m", "app.worker"]
     environment: *api-env
+    # The Dockerfile HEALTHCHECK calls /health on port 8000, but the worker has no web server,
+    # so it would always be "unhealthy". Liveness of the worker = its logs (issued=...).
+    healthcheck:
+      disable: true
     deploy:
       replicas: 2
     depends_on:
