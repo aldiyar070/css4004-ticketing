@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://tickets:tickets_dev_password@localhost:5432/tickets"
+    # Per-process connection pool; see app/db/session.py for the connection budget.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
     redis_url: str = "redis://localhost:6379/0"
 
     minio_endpoint: str = "localhost:9000"
