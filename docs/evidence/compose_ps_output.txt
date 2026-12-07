@@ -1,0 +1,11 @@
+﻿NAME                   IMAGE                COMMAND                  SERVICE    CREATED          STATUS                      PORTS
+verifyfix-api-1        verifyfix-api        "uvicorn app.main:ap…"   api        26 seconds ago   Up 17 seconds (healthy)     8000/tcp
+verifyfix-api-2        verifyfix-api        "uvicorn app.main:ap…"   api        26 seconds ago   Up 16 seconds (healthy)     8000/tcp
+verifyfix-api-3        verifyfix-api        "uvicorn app.main:ap…"   api        26 seconds ago   Up 16 seconds (healthy)     8000/tcp
+verifyfix-migrate-1    verifyfix-migrate    "sh -c 'alembic upgr…"   migrate    26 seconds ago   Exited (0) 17 seconds ago   
+verifyfix-minio-1      pgsty/minio:latest   "/usr/bin/docker-ent…"   minio      26 seconds ago   Up 24 seconds (healthy)     0.0.0.0:9001->9001/tcp, [::]:9001->9001/tcp
+verifyfix-nginx-1      nginx:1.27-alpine    "/docker-entrypoint.…"   nginx      26 seconds ago   Up 10 seconds (healthy)     0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+verifyfix-postgres-1   postgres:16-alpine   "docker-entrypoint.s…"   postgres   26 seconds ago   Up 24 seconds (healthy)     0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp
+verifyfix-redis-1      redis:7-alpine       "docker-entrypoint.s…"   redis      26 seconds ago   Up 25 seconds (healthy)     6379/tcp
+verifyfix-worker-1     verifyfix-worker     "python -m app.worker"   worker     26 seconds ago   Up 17 seconds               8000/tcp
+verifyfix-worker-2     verifyfix-worker     "python -m app.worker"   worker     26 seconds ago   Up 16 seconds               8000/tcp
