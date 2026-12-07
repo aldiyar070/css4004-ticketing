@@ -1,0 +1,110 @@
+# Sales opening load test: 200 buyers, 100 seats, 2026-12-07T22:21:28.7514124+05:00
+# k6 image: grafana/k6:0.49.0, target: http://nginx (inside network verifyfix_backend)
+
+
+          /\      |‾‾| /‾‾/   /‾‾/   
+     /\  /  \     |  |/  /   /  /    
+    /  \/    \    |     (   /   ‾‾\  
+   /          \   |  |\  \ |  (‾)  | 
+  / __________ \  |__| \__\ \_____/ .io
+
+     execution: local
+        script: /scripts/sales_opening.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 200 max VUs, 10m30s max duration (incl. graceful stop):
+              * sales_opening: 1 iterations for each of 200 VUs (maxDuration: 10m0s, gracefulStop: 30s)
+
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+
+Run             [ 100% ] setup()
+sales_opening   [   0% ]
+time="2026-12-07T17:21:44Z" level=info msg="EVENT_ID=4" source=console
+
+running (00m16.0s), 144/200 VUs, 56 complete and 0 interrupted iterations
+sales_opening   [  28% ] 200 VUs  00m00.8s/10m0s  056/200 iters, 1 per VU
+
+     █ setup
+
+     buyers_found_no_seat...........: 100    6.124517/s
+     data_received..................: 2.2 MB 136 kB/s
+     data_sent......................: 296 kB 18 kB/s
+     http_req_blocked...............: avg=1.6ms    med=1.92µs   p(90)=4.84ms   p(95)=8.1ms    max=38.69ms 
+     http_req_connecting............: avg=1.52ms   med=0s       p(90)=4.64ms   p(95)=7.9ms    max=38ms    
+     http_req_duration..............: avg=195.36ms med=187.19ms p(90)=319.48ms p(95)=350.7ms  max=645.91ms
+       { expected_response:true }...: avg=195.36ms med=187.19ms p(90)=319.48ms p(95)=350.7ms  max=645.91ms
+     ✓ { name:get_seats }...........: avg=148.83ms med=126.26ms p(90)=293.55ms p(95)=319.44ms max=463.79ms
+     ✓ { name:post_orders }.........: avg=268.4ms  med=279.82ms p(90)=371.75ms p(95)=439.08ms max=644.99ms
+     ✓ { name:post_reservations }...: avg=246.19ms med=244.08ms p(90)=353.04ms p(95)=393.96ms max=645.91ms
+     ✓ { scenario:sales_opening }...: avg=200.17ms med=202.66ms p(90)=337.44ms p(95)=370.94ms max=645.91ms
+     http_req_failed................: 0.00%  ✓ 0         ✗ 1238 
+     ✓ { scenario:sales_opening }...: 0.00%  ✓ 0         ✗ 834  
+     http_req_receiving.............: avg=88.17µs  med=46.73µs  p(90)=92.73µs  p(95)=109.49µs max=21.7ms  
+     http_req_sending...............: avg=320.4µs  med=11.77µs  p(90)=236.3µs  p(95)=1.67ms   max=21.41ms 
+     http_req_tls_handshaking.......: avg=0s       med=0s       p(90)=0s       p(95)=0s       max=0s      
+     http_req_waiting...............: avg=194.95ms med=187.13ms p(90)=318.78ms p(95)=350.61ms max=645.86ms
+     http_reqs......................: 1238   75.821517/s
+     ✓ { scenario:sales_opening }...: 834    51.078469/s
+     iteration_duration.............: avg=918.9ms  med=918.79ms p(90)=1.03s    p(95)=1.05s    max=15.22s  
+     iterations.....................: 200    12.249033/s
+     orders_paid....................: 100    6.124517/s
+     seat_conflicts_409.............: 217    13.290201/s
+     vus............................: 144    min=0       max=144
+     vus_max........................: 200    min=200     max=200
+
+
+running (00m16.3s), 000/200 VUs, 200 complete and 0 interrupted iterations
+sales_opening ✓ [ 100% ] 200 VUs  00m01.1s/10m0s  200/200 iters, 1 per VU
+k6 exit code: 0
+
+# Consistency checks for event 4 (SQL, run right after the test)
+seats total            : 100
+seats sold             : 100
+paid orders            : 100
+seats with >1 paid order (double sale): 0
+seats still reserved (unpaid holds)   : 0
+tickets issued         : 100 (all present 7.1 s after the test ended)
+payment -> worker picked the order, avg,max seconds: 4.59,8.71
+
+RESULT: OK - sold seats == paid orders, no double sale, every paid order has a ticket

@@ -26,19 +26,20 @@ choose low **L**atency or **C**onsistency. Even with a healthy network, strong c
 |---|---|---|---|---|
 | Reserve / buy a seat (`POST /reservations`, `POST /orders`) | **PC / EC** | api cannot reach PostgreSQL -> the request fails (5xx) and `/health` returns 503. No seat is sold "offline". | `SELECT ... FOR UPDATE` on the seat row: buyers of the same seat **wait** for each other; partial UNIQUE indexes as a second line of defence. Slower under contention, but a seat is sold exactly once. | Selling one seat twice is far worse than asking a buyer to retry. Idempotency-Key makes the retry safe. |
 | Check a ticket at the door (`POST /tickets/verify`) | **PC / EC** | Refused if the DB is unreachable. | `SELECT ... FOR UPDATE` on the ticket row: two parallel scans -> exactly one 200, the other 409. | Letting two people in on one ticket is the same kind of error as a double sale. |
-| Issue the ticket PDF (worker) | **PA / EL** (for the purchase) | Payment does not depend on MinIO or the worker: if MinIO is down the order is still paid, the worker logs the error and retries every 2 s. | The buyer gets `201 paid` immediately; the ticket appears about 1-3 s later (**eventual consistency**). | A fast, available checkout matters more than having the PDF in the same second. `FOR UPDATE SKIP LOCKED` lets 2 workers share the work; UNIQUE `tickets.order_id` keeps "one ticket per order" true even after a crash. |
+| Issue the ticket PDF (worker) | **PA / EL** (for the purchase) | Payment does not depend on MinIO or the worker: if MinIO is down the order is still paid, the worker logs the error and retries every 2 s. | The buyer gets `201 paid` immediately; the ticket appears about 1-3 s later, up to ~10 s during a sales-opening burst (**eventual consistency**). | A fast, available checkout matters more than having the PDF in the same second. `FOR UPDATE SKIP LOCKED` lets 2 workers share the work; UNIQUE `tickets.order_id` keeps "one ticket per order" true even after a crash. |
 | Admin stats (`GET /admin/stats`) | **PA / EL** | Redis down -> stats are computed directly from PostgreSQL (`"cached": false`), still 200. | Served from Redis for 30 s (`"cached": true`): fast, but up to 30 s old. | Admins look at trends, not at the exact last sale; a short stale window is acceptable. |
 | Seat map / event list (`GET /events...`) | **PC / EL-ish** | Fails if PostgreSQL is unreachable (no cache in front). | Read from the primary with no locks: fast, and may be out of date a moment later. The real check happens under the lock when buying. | A seat shown as "available" can be gone 1 s later; the reservation answers 409 and the buyer picks another seat. |
 
 ## What we deliberately gave up
 
 - **No availability for purchases during a database outage.** With a single primary, a PostgreSQL
-  restart means a few seconds of refused requests (measured in [benchmarks.md](benchmarks.md)). A standby
+  restart means refused requests (503) until it is back (see fault injection step 2 in [benchmarks.md](benchmarks.md)). A standby
   replica with automatic failover would shorten this, but adds the classic risk of two primaries
   (split brain), so for this project we kept one primary.
 - **Fresh admin numbers.** Up to 30 s stale, by design (test `test_admin_stats_cache_miss_hit_and_staleness`).
 - **Instant tickets.** The ticket is eventually consistent with the order: about 1-3 s after payment
-  (measured in [benchmarks.md](benchmarks.md)); a refunded ticket is voided within the next worker loop,
+  for a single order, and up to ~10 s when 100 orders arrive within one second (both measured in
+  [benchmarks.md](benchmarks.md)); a refunded ticket is voided within the next worker loop,
   and until then `verify` already rejects it by checking the order status.
 
 ## Where each claim is proven

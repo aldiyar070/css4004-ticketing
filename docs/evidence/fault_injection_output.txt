@@ -1,0 +1,49 @@
+﻿
+=== 0. Preconditions ===
+api replicas: 3, workers: 2
+background traffic started (GET /health every 200 ms)
+
+=== 1. docker stop one api replica ===
+1. api replica down: PASS - 93 requests while stopped, 0 failed; replica healthy again after 6.6 s
+
+=== 2. docker restart postgres ===
+ Container verifyfix-postgres-1 Restarting 
+ Container verifyfix-postgres-1 Started 
+2. postgres restart: PASS - /health 200 again 0 s after restart returned; first successful write after 0.5 s more
+
+=== 3. docker kill one worker ===
+3. worker killed: PASS - order #1 got its ticket 1.1 s after payment while the killed worker was 'exited'; survivor log: 2026-12-07 17:24:45,398 worker INFO issued=1 voided=0
+
+=== 4. docker stop redis ===
+ Container verifyfix-redis-1 Stopping 
+ Container verifyfix-redis-1 Stopped 
+ Container verifyfix-redis-1 Starting 
+ Container verifyfix-redis-1 Started 
+4. redis down: PASS - GET /admin/stats answered with cached=False and 2 events while Redis was down; Redis healthy again after 6.3 s
+
+=== Background traffic (GET /health through nginx) per phase ===
+
+Phase                  Seconds Requests OK_200 Codes   Replicas
+-----                  ------- -------- ------ -----   --------
+baseline                    10       47     47 200 x47        3
+1. api replica stopped      21       93     93 200 x93        3
+2. postgres restart        4,2        2      0 503 x2         0
+3. worker killed           2,3        9      9 200 x9         3
+4. redis stopped           4,8       22     22 200 x22        3
+
+
+
+(status 0 = no connection; Replicas = distinct api replicas that answered 200)
+
+=== Result ===
+
+Step                Result Evidence                                                                                                                                             
+----                ------ --------                                                                                                                                             
+1. api replica down PASS   93 requests while stopped, 0 failed; replica healthy again after 6.6 s                                                                               
+2. postgres restart PASS   /health 200 again 0 s after restart returned; first successful write after 0.5 s more                                                                
+3. worker killed    PASS   order #1 got its ticket 1.1 s after payment while the killed worker was 'exited'; survivor log: 2026-12-07 17:24:45,398 worker INFO issued=1 voided=0
+4. redis down       PASS   GET /admin/stats answered with cached=False and 2 events while Redis was down; Redis healthy again after 6.3 s                                       
+
+
+
+All steps PASSED
