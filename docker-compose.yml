@@ -95,7 +95,25 @@ services:
         condition: service_healthy
     networks: [backend]
     restart: unless-stopped
-
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment: *api-env
+    # The Dockerfile HEALTHCHECK calls /health on port 8000, but the worker has no web server,
+    # so it would always be "unhealthy". Liveness of the worker = its logs (issued=...).
+    healthcheck:
+      disable: true
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks: [backend]
+    restart: unless-stopped
   nginx:
     image: nginx:1.27-alpine
     volumes:
