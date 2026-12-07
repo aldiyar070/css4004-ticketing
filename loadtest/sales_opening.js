@@ -56,7 +56,7 @@ export function setup() {
   const org = must(http.post(`${BASE}/api/v1/auth/login`,
     JSON.stringify({ email: 'organizer@tickets.kz', password: 'OrganizerPass123!' }),
     { headers: JSON_HEADERS }), 200, 'organizer login');
-  const orgHeaders = { ...JSON_HEADERS, Authorization: `Bearer ${org.access_token}` };
+  const orgHeaders = Object.assign({}, JSON_HEADERS, { Authorization: `Bearer ${org.access_token}` });
 
   const stamp = Date.now();
   const venue = must(http.post(`${BASE}/api/v1/venues`,
@@ -77,7 +77,7 @@ export function setup() {
     for (let i = start; i < Math.min(start + 20, VUS); i++) ids.push(i);
     const creds = ids.map((i) => ({ email: `load${stamp}_${i}@test.kz`, password: 'Passw0rd123' }));
     http.batch(creds.map((c) => ['POST', `${BASE}/api/v1/auth/register`,
-      JSON.stringify({ ...c, full_name: 'Load Buyer', role: 'buyer' }), { headers: JSON_HEADERS }]))
+      JSON.stringify(Object.assign({}, c, { full_name: 'Load Buyer', role: 'buyer' })), { headers: JSON_HEADERS }]))
       .forEach((r) => { if (r.status !== 201) throw new Error(`register: ${r.status} ${r.body}`); });
     http.batch(creds.map((c) => ['POST', `${BASE}/api/v1/auth/login`, JSON.stringify(c), { headers: JSON_HEADERS }]))
       .forEach((r) => tokens.push(must(r, 200, 'buyer login').access_token));
@@ -88,7 +88,7 @@ export function setup() {
 
 export default function (data) {
   const vu = exec.vu.idInTest; // 1..VUS
-  const headers = { ...JSON_HEADERS, Authorization: `Bearer ${data.tokens[vu - 1]}` };
+  const headers = Object.assign({}, JSON_HEADERS, { Authorization: `Bearer ${data.tokens[vu - 1]}` });
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const map = http.get(`${BASE}/api/v1/events/${data.eventId}/seats?status=available`,
@@ -99,12 +99,12 @@ export default function (data) {
     const seat = seats[Math.floor(Math.random() * seats.length)];
 
     const res = http.post(`${BASE}/api/v1/reservations`, JSON.stringify({ seat_id: seat.id }),
-      { headers: { ...headers, 'Idempotency-Key': `load-${vu}-${attempt}-res` }, tags: { name: 'post_reservations' } });
+      { headers: Object.assign({}, headers, { 'Idempotency-Key': `load-${vu}-${attempt}-res` }), tags: { name: 'post_reservations' } });
     if (res.status === 409) { seatConflicts.add(1); continue; }
     if (res.status !== 201) { unexpected.add(1); return; }
 
     const order = http.post(`${BASE}/api/v1/orders`, JSON.stringify({ reservation_id: res.json().id }),
-      { headers: { ...headers, 'Idempotency-Key': `load-${vu}-${attempt}-order` }, tags: { name: 'post_orders' } });
+      { headers: Object.assign({}, headers, { 'Idempotency-Key': `load-${vu}-${attempt}-order` }), tags: { name: 'post_orders' } });
     if (order.status === 201) { ordersPaid.add(1); } else { unexpected.add(1); }
     return;
   }
